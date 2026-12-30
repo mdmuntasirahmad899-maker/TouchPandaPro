@@ -499,4 +499,87 @@ class TouchService : AccessibilityService() {
         if (panel != null) showMacros()
         updateMotionSources()
     }
+}!/system/bin/sh
+# Free Fire MAX helper for Android 13
+# Run from an ADB shell or a Shizuku-powered shell terminal.
+# This script uses only reversible, per-app Android game-mode/standby commands.
+# It does NOT modify game files, inject code, bypass anti-cheat, or promise higher FPS.
+
+PKG="com.dts.freefiremax"
+
+usage() {
+  echo "Free Fire MAX helper"
+  echo "Usage: sh ffmax_helper.sh [enable|reset|status]"
+  echo "  enable - request Android Performance game mode (if supported)"
+  echo "           and mark the game active in app standby"
+  echo "  reset  - return game mode to standard (if supported)"
+  echo "  status - show package and current game-mode information"
 }
+
+has_cmd() {
+  command -v "$1" >/dev/null 2>&1
+}
+
+if [ "$(id -u 2>/dev/null)" != "2000" ] && [ "$(id -u 2>/dev/null)" != "0" ]; then
+  echo "Permission note: run this through ADB shell or a Shizuku shell session."
+  echo "Current UID: $(id -u 2>/dev/null)"
+  exit 1
+fi
+
+ACTION="${1:-status}"
+
+case "$ACTION" in
+  enable)
+    echo "Checking Free Fire MAX package..."
+    if ! pm path "$PKG" >/dev/null 2>&1; then
+      echo "Free Fire MAX package not found: $PKG"
+      echo "If your regional version uses another package ID, this script needs updating."
+      exit 1
+    fi
+
+    echo "Marking the game active (supported Android versions only)..."
+    am set-inactive "$PKG" false 2>/dev/null || true
+    am set-standby-bucket "$PKG" active 2>/dev/null || true
+
+    echo "Requesting Android Performance game mode..."
+    if has_cmd cmd; then
+      cmd game mode performance "$PKG" 2>&1
+      RESULT=$?
+      if [ "$RESULT" -ne 0 ]; then
+        echo "Performance game mode is not supported or not exposed on this phone."
+      fi
+    else
+      echo "'cmd game' is unavailable on this Android build."
+    fi
+
+    echo "Finished. Open Free Fire MAX normally."
+    echo "Note: actual effects depend on Xiaomi/Android firmware and game-mode support."
+    ;;
+
+  reset)
+    echo "Returning Free Fire MAX to Standard game mode..."
+    if has_cmd cmd; then
+      cmd game mode standard "$PKG" 2>&1
+    else
+      echo "'cmd game' is unavailable; no game-mode change was made."
+    fi
+    echo "The app standby state is managed by Android and will update naturally."
+    ;;
+
+  status)
+    echo "Package: $PKG"
+    if pm path "$PKG" >/dev/null 2>&1; then
+      echo "Installed: yes"
+    else
+      echo "Installed: no (or package ID differs)"
+    fi
+    if has_cmd cmd; then
+      cmd game help 2>&1 | head -n 30
+    fi
+    ;;
+
+  *)
+    usage
+    exit 2
+    ;;
+esac
