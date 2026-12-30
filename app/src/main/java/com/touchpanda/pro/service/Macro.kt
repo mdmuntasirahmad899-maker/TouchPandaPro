@@ -42,7 +42,7 @@ class MacroButton(private val service: AccessibilityService, private val id: Str
             y = prefs.getInt("${id}y", 300)
         }
         val view = TextView(service).apply {
-            text = id.this@MacroButton.uppercase()
+                        text = this@MacroButton.id.uppercase()
             gravity = Gravity.CENTER
             textSize = 18f
             setTextColor(Color.WHITE)
