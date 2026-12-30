@@ -72,6 +72,7 @@ class TouchService : AccessibilityService() {
         private set
 
     private var markers: ControlCanvas? = null
+    private val macros = ArrayList<MacroButton>()
     private var panel: LinearLayout? = null
     private var panelParams: WindowManager.LayoutParams? = null
     private var expanded = false
@@ -368,7 +369,25 @@ class TouchService : AccessibilityService() {
         }
     }
 
+    private val macroPrefs by lazy { getSharedPreferences("macros", Context.MODE_PRIVATE) }
+
+    private fun showMacros() {
+        val count = macroPrefs.getInt("count", 1)
+        while (macros.size > count) macros.removeAt(macros.lastIndex).hide()
+        while (macros.size < count) macros += MacroButton(this, "m${macros.size + 1}")
+        macros.forEach { it.show() }
+    }
+
+    private fun hideMacros() = macros.forEach { it.hide() }
+
+    private fun changeMacroCount(delta: Int) {
+        val count = (macroPrefs.getInt("count", 1) + delta).coerceIn(0, 6)
+        macroPrefs.edit().putInt("count", count).apply()
+        showMacros()
+    }
+
     fun showPanel() {
+        showMacros()
         if (panel == null) {
             val view = LinearLayout(ui).apply { orientation = LinearLayout.VERTICAL }
             val p = params(-2, -2, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE).apply { x = dp(8); y = dp(60) }
@@ -380,6 +399,7 @@ class TouchService : AccessibilityService() {
     }
 
     private fun removePanel() {
+        hideMacros()
         panel?.let { wm.removeView(it) }
         panel = null
         expanded = false
@@ -432,6 +452,8 @@ class TouchService : AccessibilityService() {
                 updateMarkers()
                 buildPanel()
             },
+            ui.button("Add macro", Neon.PURPLE) { changeMacroCount(1) },
+            ui.button("Remove macro", Neon.PURPLE) { changeMacroCount(-1) },
             ui.button("Close panel", Neon.DANGER) {
                 setActive(false)
                 store.showPanel = false
@@ -463,6 +485,7 @@ class TouchService : AccessibilityService() {
             refresh()
         }
         panel?.visibility = View.GONE
+        hideMacros()
         wm.addView(view, params(-1, -1, fullScreenFlags))
         editor = view
         updateMotionSources()
@@ -473,6 +496,7 @@ class TouchService : AccessibilityService() {
         editor?.let { wm.removeView(it) }
         editor = null
         panel?.visibility = View.VISIBLE
+        if (panel != null) showMacros()
         updateMotionSources()
     }
 }
